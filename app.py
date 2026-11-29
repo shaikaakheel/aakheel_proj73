@@ -192,8 +192,34 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_error(404)
 
 
+def get_lan_ip():
+    """Find the LAN IPv4 address used by this computer."""
+    import socket
+    probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        # This only asks the OS which network interface it would use.
+        # It does not send application data to the destination.
+        probe.connect(("192.0.2.1", 80))
+        return probe.getsockname()[0]
+    except OSError:
+        try:
+            addresses = socket.gethostbyname_ex(socket.gethostname())[2]
+            for address in addresses:
+                if not address.startswith("127."):
+                    return address
+        except OSError:
+            pass
+        return "YOUR-COMPUTER-IP"
+    finally:
+        probe.close()
+
+
 if __name__ == "__main__":
-    print(f"Web Chat running at http://localhost:{PORT}")
-    print("On other devices, open http://<this-computer-LAN-IP>:%d" % PORT)
-    print("Press Ctrl+C to stop the server.")
+    lan_ip = get_lan_ip()
+    print("\\nWeb Chat server is running.")
+    print(f"Open this address on this computer: http://{lan_ip}:{PORT}")
+    print(f"Open the SAME address on other devices on your Wi-Fi: http://{lan_ip}:{PORT}")
+    print("The server listens on all network interfaces (0.0.0.0).")
+    print("If other devices cannot connect, allow Python through Windows Firewall")
+    print("on Private networks. Press Ctrl+C to stop the server.\\n")
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
